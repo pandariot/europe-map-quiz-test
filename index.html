@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find That Country! 🗺️ Europe Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ocean: #c9dff0;
+    --land: #e8dcc8;
+    --land-hover: #f0e4d0;
+    --correct: #7ecb7e;
+    --wrong: #e88b8b;
+    --accent: #ff7e5f;
+    --accent2: #feb47b;
+    --text: #3a3226;
+    --text-light: #6b5e4f;
+    --card: #fffbf3;
+    --shadow: rgba(58, 50, 38, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--ocean);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  /* Ocean texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(255,255,255,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 30%, rgba(255,255,255,0.1) 0%, transparent 50%),
+      repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(255,255,255,0.02) 1deg, transparent 2deg);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Top bar */
+  .top-bar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 1000px;
+    padding: 12px 20px;
+    flex-shrink: 0;
+  }
+
+  .game-title {
+    font-family: 'Baloo 2', cursive;
+    font-size: 1.4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.02em;
+  }
+
+  .stats {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text-light);
+  }
+
+  .stat .num {
+    color: var(--text);
+    font-family: 'Baloo 2', cursive;
+    font-size: 1.2rem;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  .streak-fire {
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .streak-fire.pop {
+    transform: scale(1.5);
+  }
+
+  /* Prompt card */
+  .prompt-card {
+    position: relative;
+    z-index: 10;
+    background: var(--card);
+    border-radius: 16px;
+    padding: 10px 28px;
+    box-shadow: 0 4px 20px var(--shadow), 0 1px 3px rgba(0,0,0,0.08);
+    text-align: center;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 126, 95, 0.15);
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s;
+  }
+
+  .prompt-card.correct-flash {
+    border-color: var(--correct);
+    box-shadow: 0 4px 30px rgba(126, 203, 126, 0.4);
+    transform: scale(1.03);
+  }
+
+  .prompt-card.wrong-flash {
+    border-color: var(--wrong);
+    animation: shake 0.4s ease;
+  }
+
+  .prompt-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-light);
+    font-weight: 700;
+  }
+
+  .prompt-country {
+    font-family: 'Baloo 2', cursive;
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.2;
+    transition: opacity 0.2s;
+  }
+
+  /* Map container */
+  .map-wrap {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    min-height: 0;
+  }
+
+  svg#europe-map {
+    width: 100%;
+    height: 100%;
+    max-width: 950px;
+    max-height: 100%;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.08));
+  }
+
+  .country-path {
+    fill: var(--land);
+    stroke: #c4b89c;
+    stroke-width: 0.4;
+    cursor: pointer;
+    transition: fill 0.15s, stroke-width 0.15s, filter 0.15s;
+    stroke-linejoin: round;
+  }
+
+  .country-path:hover {
+    fill: var(--land-hover);
+    stroke-width: 0.7;
+    stroke: #a89878;
+    filter: brightness(1.04);
+  }
+
+  .country-path.correct-country {
+    fill: var(--correct);
+    stroke: #5aaa5a;
+    stroke-width: 0.8;
+    animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .country-path.wrong-click {
+    fill: var(--wrong);
+    stroke: #c06060;
+    stroke-width: 0.8;
+    animation: flash-wrong 0.5s;
+  }
+
+  .country-path.hint-pulse {
+    animation: hint-glow 1.5s ease infinite;
+  }
+
+  .country-path.dimmed {
+    fill: #d5cbb8;
+    opacity: 0.6;
+  }
+
+  /* Floating label for correct answer */
+  .float-label {
+    position: absolute;
+    pointer-events: none;
+    font-family: 'Baloo 2', cursive;
+    font-size: 14px;
+    font-weight: 700;
+    color: #3a6b3a;
+    background: rgba(126, 203, 126, 0.25);
+    padding: 2px 10px;
+    border-radius: 8px;
+    transform: translate(-50%, -50%);
+    animation: float-up 1.2s ease forwards;
+    z-index: 20;
+    white-space: nowrap;
+  }
+
+  /* Bottom bar */
+  .bottom-bar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 10px 20px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 8px 20px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-hint {
+    background: var(--card);
+    color: var(--text-light);
+    box-shadow: 0 2px 8px var(--shadow);
+    border: 1.5px solid rgba(0,0,0,0.06);
+  }
+
+  .btn-hint:hover { background: #fff; transform: translateY(-1px); }
+
+  .btn-skip {
+    background: transparent;
+    color: var(--text-light);
+    border: 1.5px solid rgba(107, 94, 79, 0.2);
+  }
+
+  .btn-skip:hover { background: rgba(255,255,255,0.4); }
+
+  .btn-restart {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(255, 126, 95, 0.3);
+  }
+
+  .btn-restart:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(255, 126, 95, 0.4); }
+
+  /* Game over overlay */
+  .game-over {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(201, 223, 240, 0.85);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+  }
+
+  .game-over.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .game-over-card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 40px 48px;
+    text-align: center;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.15);
+    transform: scale(0.9);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    max-width: 380px;
+  }
+
+  .game-over.show .game-over-card { transform: scale(1); }
+
+  .game-over-card h2 {
+    font-family: 'Baloo 2', cursive;
+    font-size: 2rem;
+    margin-bottom: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .game-over-card .final-score {
+    font-family: 'Baloo 2', cursive;
+    font-size: 3.2rem;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1;
+    margin: 8px 0;
+  }
+
+  .game-over-card .sub {
+    color: var(--text-light);
+    font-size: 0.95rem;
+    margin-bottom: 24px;
+  }
+
+  /* Confetti canvas */
+  #confetti-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  /* Animations */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  @keyframes pop-in {
+    0% { transform: scale(0.95); }
+    50% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes flash-wrong {
+    0% { fill: var(--wrong); }
+    100% { fill: var(--land); }
+  }
+
+  @keyframes float-up {
+    0% { opacity: 1; transform: translate(-50%, -50%) translateY(0); }
+    100% { opacity: 0; transform: translate(-50%, -50%) translateY(-30px); }
+  }
+
+  @keyframes hint-glow {
+    0%, 100% { fill: var(--land); }
+    50% { fill: #f0d88a; }
+  }
+
+  /* Start screen */
+  .start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ocean);
+    transition: opacity 0.5s, pointer-events 0s;
+  }
+
+  .start-screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s, pointer-events 0s 0.5s;
+  }
+
+  .start-card {
+    text-align: center;
+    animation: float-gentle 3s ease-in-out infinite;
+  }
+
+  .start-card h1 {
+    font-family: 'Baloo 2', cursive;
+    font-size: 2.8rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+
+  .start-card .subtitle {
+    color: var(--text-light);
+    font-size: 1.1rem;
+    margin-bottom: 32px;
+    font-weight: 600;
+  }
+
+  .start-card .start-emoji {
+    font-size: 4rem;
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  .btn-start {
+    font-family: 'Baloo 2', cursive;
+    font-size: 1.3rem;
+    font-weight: 700;
+    padding: 14px 48px;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 4px 24px rgba(255, 126, 95, 0.35);
+    transition: all 0.25s;
+    letter-spacing: 0.02em;
+  }
+
+  .btn-start:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 6px 32px rgba(255, 126, 95, 0.45);
+  }
+
+  @keyframes float-gentle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    max-width: 1000px;
+    height: 4px;
+    background: rgba(255,255,255,0.4);
+    border-radius: 2px;
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .game-title { font-size: 1.1rem; }
+    .prompt-country { font-size: 1.4rem; }
+    .stat { font-size: 0.8rem; }
+    .stat .num { font-size: 1rem; }
+    .start-card h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Start Screen -->
+<div class="start-screen" id="startScreen">
+  <div class="start-card">
+    <span class="start-emoji">🌍</span>
+    <h1>Find That Country!</h1>
+    <p class="subtitle">Europe Edition — Can you spot them all?</p>
+    <button class="btn-start" onclick="startGame()">Let's Go!</button>
+  </div>
+</div>
+
+<!-- Game Over -->
+<div class="game-over" id="gameOver">
+  <div class="game-over-card">
+    <h2>🎉 Nice work!</h2>
+    <div class="final-score" id="finalScore">0/0</div>
+    <div class="sub" id="finalSub">You found them all!</div>
+    <button class="btn btn-restart" onclick="restartGame()" style="margin:0 auto;">Play Again 🔄</button>
+  </div>
+</div>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Top bar -->
+<div class="top-bar">
+  <div class="game-title">🗺️ Find That Country!</div>
+  <div class="stats">
+    <div class="stat"><span class="streak-fire" id="streakFire">🔥</span><span class="num" id="streakNum">0</span></div>
+    <div class="stat">✅ <span class="num" id="scoreNum">0</span>/<span class="num" id="totalNum">0</span></div>
+  </div>
+</div>
+
+<!-- Progress -->
+<div class="progress-wrap">
+  <div class="progress-bar" id="progressBar" style="width:0%"></div>
+</div>
+
+<!-- Prompt -->
+<div class="prompt-card" id="promptCard">
+  <div class="prompt-label">Click on</div>
+  <div class="prompt-country" id="promptCountry">—</div>
+</div>
+
+<!-- Map -->
+<div class="map-wrap" id="mapWrap">
+  <svg id="europe-map" viewBox="-25 -5 580 470" preserveAspectRatio="xMidYMid meet">
+    <!-- Countries will be inserted by JS -->
+  </svg>
+</div>
+
+<!-- Bottom bar -->
+<div class="bottom-bar">
+  <button class="btn btn-hint" onclick="giveHint()" id="hintBtn">💡 Hint</button>
+  <button class="btn btn-skip" onclick="skipCountry()">Skip →</button>
+</div>
+
+<script>
+// ── Country Data (simplified polygon outlines, projected for our viewBox) ──
+const countries = {
+  "Iceland": { paths: ["M -15,18 L 0,8 18,5 35,10 40,18 32,30 18,35 5,32 -10,28 Z"] },
+  "Norway": { paths: ["M 230,5 L 240,0 260,15 265,40 255,70 250,100 243,130 238,160 225,170 218,165 222,140 228,110 235,80 232,50 225,25 Z", "M 255,10 L 270,5 280,15 275,25 260,20 Z"] },
+  "Sweden": { paths: ["M 255,70 L 270,60 280,55 285,70 282,100 278,130 275,155 268,170 260,180 250,175 248,160 252,130 255,100 Z"] },
+  "Finland": { paths: ["M 285,40 L 305,30 320,40 325,60 320,90 315,110 305,130 295,140 285,135 280,115 278,90 280,70 Z"] },
+  "Estonia": { paths: ["M 292,142 L 310,138 315,148 305,155 292,152 Z"] },
+  "Latvia": { paths: ["M 290,153 L 310,155 315,165 302,172 288,168 Z"] },
+  "Lithuania": { paths: ["M 286,170 L 305,172 308,185 295,192 282,186 Z"] },
+  "Denmark": { paths: ["M 237,168 L 245,162 252,168 250,182 240,188 234,180 Z"] },
+  "Ireland": { paths: ["M 138,175 L 150,165 160,170 162,185 155,198 142,200 133,190 Z"] },
+  "United Kingdom": { paths: ["M 172,145 L 185,135 195,142 198,160 192,178 185,195 175,200 168,210 158,208 162,192 170,175 168,158 Z", "M 155,145 L 168,138 172,148 165,155 155,152 Z"] },
+  "Netherlands": { paths: ["M 222,190 L 232,185 238,192 235,202 225,205 220,198 Z"] },
+  "Belgium": { paths: ["M 215,206 L 228,204 236,210 230,220 218,218 212,212 Z"] },
+  "Luxembourg": { paths: ["M 220,220 L 226,218 228,225 223,228 219,224 Z"] },
+  "Germany": { paths: ["M 233,185 L 252,183 270,178 278,188 282,205 278,225 270,240 258,248 245,248 235,240 228,228 225,215 230,200 Z"] },
+  "Poland": { paths: ["M 280,178 L 300,172 315,178 325,188 330,205 325,222 312,232 295,235 282,228 278,210 275,195 Z"] },
+  "Czech Republic": { paths: ["M 256,230 L 272,225 285,228 288,240 278,248 262,248 254,240 Z"] },
+  "Slovakia": { paths: ["M 288,235 L 305,228 318,232 320,242 310,250 295,248 288,242 Z"] },
+  "Austria": { paths: ["M 248,252 L 262,248 278,250 290,252 295,260 285,268 268,270 252,265 245,258 Z"] },
+  "Switzerland": { paths: ["M 222,262 L 235,256 248,260 248,272 238,278 225,275 220,268 Z"] },
+  "France": { paths: ["M 168,218 L 185,210 200,215 218,218 225,230 230,255 225,275 218,295 205,310 188,312 172,305 165,290 160,270 158,250 162,235 Z"] },
+  "Portugal": { paths: ["M 115,310 L 125,295 132,300 132,322 128,340 118,345 112,330 Z"] },
+  "Spain": { paths: ["M 122,290 L 140,278 165,280 180,290 190,305 188,320 180,338 162,348 140,350 125,342 118,325 115,310 Z"] },
+  "Italy": { paths: ["M 250,275 L 260,280 265,295 272,310 278,325 282,340 278,355 270,365 262,360 258,345 255,330 260,315 258,300 250,288 Z", "M 248,380 L 260,372 268,380 262,392 250,395 245,388 Z", "M 235,395 L 245,392 248,400 240,405 232,400 Z"] },
+  "Slovenia": { paths: ["M 262,266 L 275,262 280,268 275,275 265,276 260,272 Z"] },
+  "Croatia": { paths: ["M 275,268 L 288,262 295,270 298,282 292,295 282,300 275,292 270,280 Z"] },
+  "Bosnia": { paths: ["M 285,282 L 295,278 302,288 298,300 288,305 280,298 Z"] },
+  "Serbia": { paths: ["M 300,278 L 312,272 320,282 318,298 310,308 300,305 295,295 Z"] },
+  "Montenegro": { paths: ["M 290,306 L 300,302 305,310 298,318 290,315 Z"] },
+  "Albania": { paths: ["M 292,318 L 302,312 308,322 305,338 296,342 290,332 Z"] },
+  "North Macedonia": { paths: ["M 305,310 L 315,305 322,315 318,328 308,330 302,322 Z"] },
+  "Greece": { paths: ["M 298,340 L 312,330 325,335 330,350 325,368 315,380 302,378 295,365 290,350 Z", "M 320,382 L 330,378 335,388 325,392 Z"] },
+  "Bulgaria": { paths: ["M 320,295 L 340,288 352,295 352,312 342,322 328,325 318,318 315,305 Z"] },
+  "Romania": { paths: ["M 310,252 L 330,245 348,252 358,265 358,285 348,295 332,292 318,285 308,272 Z"] },
+  "Moldova": { paths: ["M 340,240 L 352,235 358,248 355,260 345,258 338,250 Z"] },
+  "Ukraine": { paths: ["M 325,195 L 350,185 375,190 395,200 405,218 400,238 385,252 365,258 348,255 340,242 330,230 320,218 Z"] },
+  "Belarus": { paths: ["M 305,170 L 325,165 345,170 355,182 350,198 335,205 318,200 305,192 Z"] },
+  "Hungary": { paths: ["M 285,248 L 300,242 315,245 325,255 320,268 308,275 292,272 282,262 Z"] },
+  "Turkey": { paths: ["M 348,320 L 365,310 390,308 420,312 440,320 445,335 435,345 410,348 385,345 365,340 352,332 Z"] },
+  "Cyprus": { paths: ["M 395,378 L 410,375 418,382 412,390 398,388 Z"] }
+};
+
+// ── Game State ──
+let allCountryNames = Object.keys(countries);
+let queue = [];
+let current = null;
+let score = 0;
+let total = 0;
+let streak = 0;
+let maxStreak = 0;
+let hintsUsed = 0;
+let round = 0;
+const ROUNDS = 20;
+
+// ── Init SVG ──
+function buildMap() {
+  const svg = document.getElementById('europe-map');
+  svg.innerHTML = '';
+  for (const [name, data] of Object.entries(countries)) {
+    for (const d of data.paths) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'country-path');
+      path.setAttribute('data-country', name);
+      path.addEventListener('click', (e) => handleClick(name, e));
+      path.addEventListener('mouseenter', () => showTooltip(name));
+      path.addEventListener('mouseleave', hideTooltip);
+      svg.appendChild(path);
+    }
+  }
+}
+
+// ── Tooltip ──
+let tooltip = null;
+function showTooltip(name) {
+  // No tooltip during game - we don't want to give away answers
+}
+function hideTooltip() {}
+
+// ── Game Logic ──
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startGame() {
+  document.getElementById('startScreen').classList.add('hidden');
+  score = 0; total = 0; streak = 0; maxStreak = 0; hintsUsed = 0; round = 0;
+  queue = shuffle(allCountryNames).slice(0, ROUNDS);
+  total = queue.length;
+  updateUI();
+  nextCountry();
+}
+
+function restartGame() {
+  document.getElementById('gameOver').classList.remove('show');
+  clearAllStates();
+  score = 0; total = 0; streak = 0; maxStreak = 0; hintsUsed = 0; round = 0;
+  queue = shuffle(allCountryNames).slice(0, ROUNDS);
+  total = queue.length;
+  updateUI();
+  nextCountry();
+}
+
+function nextCountry() {
+  if (queue.length === 0) {
+    endGame();
+    return;
+  }
+  clearAllStates();
+  current = queue.shift();
+  round++;
+  document.getElementById('promptCountry').textContent = current;
+  document.getElementById('promptCountry').style.opacity = '1';
+  updateUI();
+}
+
+function handleClick(name, e) {
+  if (!current) return;
+  const card = document.getElementById('promptCard');
+
+  if (name === current) {
+    // Correct!
+    score++;
+    streak++;
+    if (streak > maxStreak) maxStreak = streak;
+
+    // Highlight correct
+    highlightCountry(name, 'correct-country');
+    card.classList.add('correct-flash');
+    setTimeout(() => card.classList.remove('correct-flash'), 500);
+
+    // Streak fire animation
+    const fire = document.getElementById('streakFire');
+    fire.classList.add('pop');
+    setTimeout(() => fire.classList.remove('pop'), 300);
+
+    // Float label
+    showFloatLabel(name, e);
+
+    updateUI();
+    setTimeout(nextCountry, 800);
+  } else {
+    // Wrong
+    streak = 0;
+    highlightCountry(name, 'wrong-click');
+    card.classList.add('wrong-flash');
+    setTimeout(() => card.classList.remove('wrong-flash'), 400);
+    setTimeout(() => clearState(name, 'wrong-click'), 500);
+    updateUI();
+  }
+}
+
+function highlightCountry(name, cls) {
+  document.querySelectorAll(`[data-country="${name}"]`).forEach(el => el.classList.add(cls));
+}
+
+function clearState(name, cls) {
+  document.querySelectorAll(`[data-country="${name}"]`).forEach(el => el.classList.remove(cls));
+}
+
+function clearAllStates() {
+  document.querySelectorAll('.country-path').forEach(el => {
+    el.classList.remove('correct-country', 'wrong-click', 'hint-pulse', 'dimmed');
+  });
+}
+
+function showFloatLabel(name, e) {
+  const wrap = document.getElementById('mapWrap');
+  const rect = wrap.getBoundingClientRect();
+  const label = document.createElement('div');
+  label.className = 'float-label';
+  label.textContent = '✓ ' + name;
+  label.style.left = (e.clientX - rect.left) + 'px';
+  label.style.top = (e.clientY - rect.top) + 'px';
+  wrap.appendChild(label);
+  setTimeout(() => label.remove(), 1200);
+}
+
+function giveHint() {
+  if (!current) return;
+  hintsUsed++;
+  // Dim all others, pulse the target
+  document.querySelectorAll('.country-path').forEach(el => {
+    if (el.getAttribute('data-country') !== current) {
+      el.classList.add('dimmed');
+    } else {
+      el.classList.add('hint-pulse');
+    }
+  });
+}
+
+function skipCountry() {
+  if (!current) return;
+  streak = 0;
+  // Briefly show the correct one
+  highlightCountry(current, 'correct-country');
+  updateUI();
+  setTimeout(nextCountry, 600);
+}
+
+function updateUI() {
+  document.getElementById('scoreNum').textContent = score;
+  document.getElementById('totalNum').textContent = total;
+  document.getElementById('streakNum').textContent = streak;
+  const pct = total > 0 ? ((round) / total) * 100 : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+function endGame() {
+  current = null;
+  document.getElementById('promptCountry').textContent = '🎉';
+  document.getElementById('finalScore').textContent = score + '/' + total;
+
+  let msg = '';
+  const pct = score / total;
+  if (pct === 1) msg = 'Perfect score! You\'re a geography genius! 🧠';
+  else if (pct >= 0.8) msg = 'Amazing! You really know your map! 🌟';
+  else if (pct >= 0.6) msg = 'Solid work! Keep exploring! 🗺️';
+  else if (pct >= 0.4) msg = 'Not bad! Practice makes perfect! 📚';
+  else msg = 'Keep trying — you\'ll get there! 💪';
+
+  if (maxStreak >= 5) msg += `\nBest streak: ${maxStreak} 🔥`;
+
+  document.getElementById('finalSub').textContent = msg;
+  document.getElementById('gameOver').classList.add('show');
+
+  if (pct >= 0.7) launchConfetti();
+}
+
+// ── Confetti ──
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const pieces = [];
+  const colors = ['#ff7e5f', '#feb47b', '#7ecb7e', '#6bb5e8', '#e88bd4', '#f7d76e'];
+
+  for (let i = 0; i < 120; i++) {
+    pieces.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * -canvas.height,
+      w: Math.random() * 8 + 4,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      vy: Math.random() * 3 + 2,
+      vx: (Math.random() - 0.5) * 2,
+      rot: Math.random() * 360,
+      vr: (Math.random() - 0.5) * 8,
+      life: 1
+    });
+  }
+
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    for (const p of pieces) {
+      if (p.life <= 0) continue;
+      alive = true;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vr;
+      if (p.y > canvas.height * 0.7) p.life -= 0.015;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * Math.PI / 180);
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    frame++;
+    if (alive && frame < 300) requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  draw();
+}
+
+// ── Init ──
+buildMap();
+</script>
+</body>
+</html>
